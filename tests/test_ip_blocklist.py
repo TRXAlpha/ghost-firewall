@@ -144,5 +144,20 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(update_feeds([feed], tmp, line_parser=parse_ip_line)["c2"], "ok: 2 entries")
 
 
+class NoLogTests(unittest.TestCase):
+    def test_cli_runs_without_dns_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.mkdir(os.path.join(tmp, "ip_intel"))
+            Path(tmp, "ip_intel", "f.txt").write_text("5.6.7.8\n")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "src" / "ai_firewall" / "cli.py"),
+                 "--config", CONFIG, "--state-dir", tmp],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("total=0", result.stdout)
+            self.assertIn("ip_blocklist_size=1", result.stdout)
+            self.assertEqual(Path(tmp, "ip_blocklist.txt").read_text().splitlines()[1:], ["5.6.7.8/32"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -36,7 +36,7 @@ def _utcnow() -> datetime:
 
 
 def analyze(
-    log_path: str,
+    log_path: str | None,
     config_path: str,
     model_path: str | None = None,
     feedback_path: str | None = None,
@@ -55,8 +55,10 @@ def analyze(
         raise SystemExit(f"model_type must be one of {MODEL_TYPES}, got {config.model_type!r}")
     never_block = {d.lower() for d in config.never_block}
 
-    with Path(log_path).open(encoding="utf-8", errors="ignore") as fh:
-        queries = parse_dns_log(fh)
+    queries = []
+    if log_path:  # no DNS log (no Pi-hole): still run intel, IP and endpoint parts
+        with Path(log_path).open(encoding="utf-8", errors="ignore") as fh:
+            queries = parse_dns_log(fh)
 
     profiler = load_profiles(profiles_path) if profiles_path else DeviceProfiler()
     detector = AnomalyDetector(config)
@@ -216,7 +218,8 @@ def _normalized(features: dict[str, float], config) -> dict[str, float]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Ghost Firewall DNS analyzer")
-    parser.add_argument("--log", required=True, help="Path to Pi-hole or dnsmasq log file")
+    parser.add_argument("--log", help="Path to Pi-hole or dnsmasq log file (optional: without it, "
+                        "only feeds, the IP blocklist and endpoint checks run)")
     parser.add_argument("--config", required=True, help="Path to config JSON")
     parser.add_argument("--state-dir", help="Directory for all state and outputs. Sets defaults "
                         "for --model, --policy-state, --profiles, --intel-dir, --blocklist-out, --out, --text")
@@ -287,7 +290,7 @@ def main() -> None:
             load_config(args.config), args.ip_intel_dir, args.ip_blocklist_out, args.ip_blocklist_format
         )
 
-    if args.hash_chain:
+    if args.hash_chain and args.log:
         append_hash_chain(args.log, args.hash_chain)
     if args.out:
         Path(args.out).write_text(report.to_json(), encoding="utf-8")

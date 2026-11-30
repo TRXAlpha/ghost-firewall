@@ -23,6 +23,12 @@ No tool blocks every virus, and this one does not either. Read this before trust
 
 Treat it as one layer. Keep an endpoint antivirus (Microsoft Defender is built into Windows), keep systems patched, and block outbound DoH/DoT on your router if you want devices forced through Pi-hole.
 
+## Just a Windows PC, no Pi-hole?
+
+Start with [`HARDENING.md`](HARDENING.md). Three commands turn on Windows' own protections, switch DNS to a free malware-blocking service, and schedule this tool to run daily: it blocks bad IP addresses in Windows Firewall and reports new or suspicious programs. No router access or extra hardware needed.
+
+The rest of this README covers the Pi-hole setup, which also protects phones and other devices.
+
 ## How it works
 
 1. **Threat intel match.** Every queried domain (and its parent domains) is checked against downloaded feeds. A hit is a `block`.
@@ -34,7 +40,7 @@ Treat it as one layer. Keep an endpoint antivirus (Microsoft Defender is built i
 
 ## Quick start
 
-Requires Python 3.10+ and a Pi-hole (or dnsmasq) query log.
+Requires Python 3.10+. The DNS analysis needs a Pi-hole (or dnsmasq) query log; without `--log`, the feed download, IP blocklist and endpoint checks still run.
 
 ```bash
 python src/ai_firewall/cli.py --log /var/log/pihole/pihole.log --config config/example_config.json --state-dir state --update-intel
@@ -145,7 +151,7 @@ python -m unittest discover -s tests
 
 ## More documentation
 
-`ARCHITECTURE.md`, `MODELS.md`, `FEEDBACK.md`, `POLICY.md`, `ENDPOINT.md`, `OPERATIONS.md`, `SCHEMA.md`, `SCRIPTS.md`. `THREAT_MODEL.md` describes the wider home-lab vision; most of it is not implemented in this repository.
+`HARDENING.md`, `ARCHITECTURE.md`, `MODELS.md`, `FEEDBACK.md`, `POLICY.md`, `ENDPOINT.md`, `OPERATIONS.md`, `SCHEMA.md`, `SCRIPTS.md`. `THREAT_MODEL.md` describes the wider home-lab vision; most of it is not implemented in this repository.
 
 ## Privacy
 

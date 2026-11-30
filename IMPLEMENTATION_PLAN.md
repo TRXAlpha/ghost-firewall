@@ -105,6 +105,8 @@ Do **not** add `firehol_level1` as a default. It contains private ranges such as
 
 ## Part B: setup guide (documentation, no code)
 
+**Status: done for the no-hardware case.** The owner has no configurable router and no Pi-hole, so `HARDENING.md` targets a single Windows PC, with scripts (`harden_windows.ps1`, `apply_windows_firewall.ps1`, `install_daily_task.ps1`) instead of router steps. The router rows below stay as generic notes in the guide's last section.
+
 **Deliverable:** one new file, `HARDENING.md`, linked from `README.md`. It covers the layers that existing tools already do well. Keep each section to: what it stops, the steps, how to check it worked.
 
 | Section | Content |
@@ -119,6 +121,10 @@ Do **not** add `firehol_level1` as a default. It contains private ranges such as
 
 The router-specific steps depend on the owner's router model, which is not known yet. Write the generic rule first, then add exact steps once the model is known. Do not invent menu paths for a router nobody has checked.
 
+## Possible next task: A4. Windows DNS log as input
+
+Without a Pi-hole, the DNS analysis (tunneling, anomaly scoring, and A3 beacon detection) has no input. Windows can log its own DNS lookups in the `Microsoft-Windows-DNS-Client/Operational` event log once that log is enabled. A collector that exports those events in the parser's format would give single-PC users the DNS analysis too. Check first which event IDs carry the query name and client process, and how much volume a day of browsing produces.
+
 ## Out of scope
 
 - Packet inspection, YARA scanning, any antivirus engine. Suricata and Defender exist.
@@ -131,7 +137,7 @@ The router-specific steps depend on the owner's router model, which is not known
 | Order | Task | Size | Why this order |
 |---|---|---|---|
 | 1 | A1 IP blocklist (done) | Medium | Closes the largest gap (hard-coded IPs) |
-| 2 | Part B guide | Small | Makes A1 and the existing DNS blocking hard to bypass |
+| 2 | Part B guide (done, Windows PC version) | Small | Makes A1 and the existing DNS blocking hard to bypass |
 | 3 | A3 beacon detection | Medium | Uses data already collected, no external service |
 | 4 | A2 hash lookup | Medium | Needs a free API key and a Windows machine to test the collector |
 

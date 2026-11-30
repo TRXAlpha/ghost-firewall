@@ -15,4 +15,73 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install nft for the nftables syntax test
+        run: sudo apt-get install -y -q nftables
       - run: python -m unittest discover -s tests -v
+
+  windows-scripts:
+    # GitHub's Windows runners are disposable and run as administrator, so the
+    # scripts can change the firewall and task scheduler here for real.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Every script parses
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"  # GitHub defaults to Stop; test exit codes instead
+          $failed = $false
+          foreach ($f in Get-ChildItem scripts\*.ps1) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $failed = $true; $errors | ForEach-Object { Write-Host "$($f.Name): $_" } }
+          }
+          if ($failed) { exit 1 }
+      - name: Firewall rules are created, replaced and removed
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"  # GitHub defaults to Stop; test exit codes instead
+          $list = Join-Path $env:RUNNER_TEMP "ip_blocklist.txt"
+          $lines = @("# header") + (1..2500 | ForEach-Object { "203.0.{0}.{1}" -f [int][Math]::Floor($_ / 250), ($_ % 250 + 1) })
+          Set-Content -Path $list -Value $lines
+          .\scripts\apply_windows_firewall.ps1 -BlocklistPath $list
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $rules = @(Get-NetFirewallRule -Group "Ghost Firewall")
+          if ($rules.Count -ne 6) { Write-Host "expected 6 rules, got $($rules.Count)"; exit 1 }
+          $sample = ($rules | Where-Object DisplayName -eq "Ghost Firewall Outbound 1" | Get-NetFirewallAddressFilter).RemoteAddress
+          if (@($sample).Count -ne 1000) { Write-Host "expected 1000 addresses in rule 1, got $(@($sample).Count)"; exit 1 }
+          Set-Content -Path $list -Value @("# header", "198.51.100.7")
+          .\scripts\apply_windows_firewall.ps1 -BlocklistPath $list
+          if (@(Get-NetFirewallRule -Group "Ghost Firewall").Count -ne 2) { Write-Host "rules not replaced"; exit 1 }
+          Set-Content -Path $list -Value @("table inet ghost_firewall {")
+          .\scripts\apply_windows_firewall.ps1 -BlocklistPath $list
+          if ($LASTEXITCODE -eq 0) { Write-Host "bad file was accepted"; exit 1 }
+          if (@(Get-NetFirewallRule -Group "Ghost Firewall").Count -ne 2) { Write-Host "bad file removed existing rules"; exit 1 }
+          .\scripts\apply_windows_firewall.ps1 -Remove
+          if (@(Get-NetFirewallRule -Group "Ghost Firewall" -ErrorAction SilentlyContinue).Count -ne 0) { exit 1 }
+          Write-Host "firewall script OK"
+          exit 0
+      - name: Endpoint snapshot is collected and loads in the analyzer
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"  # GitHub defaults to Stop; test exit codes instead
+          $snap = Join-Path $env:RUNNER_TEMP "endpoint_snapshot.json"
+          .\scripts\collect_endpoint.ps1 -OutPath $snap -SinceHours 1
+          $state = Join-Path $env:RUNNER_TEMP "state"
+          python src\ai_firewall\cli.py --config config\example_config.json --state-dir $state --endpoint $snap
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Daily task installs and uninstalls
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"  # GitHub defaults to Stop; test exit codes instead
+          $state = Join-Path $env:RUNNER_TEMP "task_state"
+          .\scripts\install_daily_task.ps1 -StateDir $state
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $task = Get-ScheduledTask -TaskName "Ghost Firewall daily"
+          if ($task.Principal.UserId -ne "SYSTEM") { exit 1 }
+          Write-Host $task.Actions[0].Arguments
+          .\scripts\install_daily_task.ps1 -Uninstall
+          if (Get-ScheduledTask -TaskName "Ghost Firewall daily" -ErrorAction SilentlyContinue) { exit 1 }
