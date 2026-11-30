@@ -81,3 +81,6 @@ $off = @(Get-NetFirewallProfile | Where-Object { "$($_.Enabled)" -eq "False" } |
 if ($off.Count -gt 0) {
     Write-Warning "Windows Firewall is OFF for profile(s): $($off -join ', '). The rules do nothing there until it is turned on."
 }
+
+# Explicit success code: a script that just ends leaves $LASTEXITCODE unset for the caller.
+exit 0

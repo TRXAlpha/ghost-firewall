@@ -97,3 +97,6 @@ if ($SetDns) {
     Clear-DnsClientCache
     Write-Host "Check it: open https://on.quad9.net in a browser. It should say you are using Quad9."
 }
+
+# Explicit success code: a script that just ends leaves $LASTEXITCODE unset for the caller.
+exit 0

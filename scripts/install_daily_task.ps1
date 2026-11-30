@@ -63,3 +63,6 @@ Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Pr
     -Settings $settings -Force | Out-Null
 Write-Host "Scheduled '$TaskName' daily at $Time as SYSTEM. Output goes to $state"
 Write-Host "Run it now to test: Start-ScheduledTask -TaskName '$TaskName'"
+
+# Explicit success code: a script that just ends leaves $LASTEXITCODE unset for the caller.
+exit 0

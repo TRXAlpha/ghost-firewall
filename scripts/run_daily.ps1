@@ -47,3 +47,6 @@ if ($ApplyFirewall) {
     & "$PSScriptRoot\apply_windows_firewall.ps1" -BlocklistPath (Join-Path $StateDir "ip_blocklist.txt")
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
+
+# Explicit success code: a script that just ends leaves $LASTEXITCODE unset for the caller.
+exit 0
