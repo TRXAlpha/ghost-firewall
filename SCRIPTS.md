@@ -3,7 +3,7 @@
 Utility scripts for daily operations.
 
 ## `scripts/run_daily.ps1`
-Refreshes threat feeds, runs DNS analysis, and writes the report, state and `blocklist.txt` into one folder. Add `-AutoBlock` to blocklist high-scoring anomalies without review.
+Refreshes domain and IP threat feeds, runs DNS analysis, and writes the report, state, `blocklist.txt` and `ip_blocklist.txt` into one folder. Add `-AutoBlock` to blocklist high-scoring anomalies without review.
 
 Usage:
 

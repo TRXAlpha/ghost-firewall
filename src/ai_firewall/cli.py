@@ -15,6 +15,8 @@ from ai_firewall.domains import registered_domain, tld as domain_tld
 from ai_firewall.endpoint import analyze_endpoint, load_endpoint_snapshot
 from ai_firewall.feedback import build_feedback_map, load_feedback
 from ai_firewall.intel import ThreatIntel, update_feeds
+from ai_firewall.ip_blocklist import FORMATS as IP_FORMATS, write_ip_blocklist
+from ai_firewall.ip_intel import load_ip_dir, parse_ip_line, parse_networks, sanitize
 from ai_firewall.log_integrity import append_hash_chain
 from ai_firewall.online_model import load_model, save_model
 from ai_firewall.policy import load_policy_state, save_policy_state
@@ -194,6 +196,16 @@ def analyze(
     )
 
 
+def build_ip_blocklist(config, ip_intel_dir: str, out_path: str, fmt: str = "plain") -> int:
+    """Rebuild the router blocklist from the downloaded IP feeds."""
+    try:
+        never_block_ips = parse_networks(config.never_block_ips)
+    except ValueError as exc:
+        raise SystemExit(f"config never_block_ips: {exc}")
+    networks = load_ip_dir(ip_intel_dir) if Path(ip_intel_dir).is_dir() else set()
+    return write_ip_blocklist(out_path, sanitize(networks, never_block_ips), fmt)
+
+
 def _normalized(features: dict[str, float], config) -> dict[str, float]:
     """Scale every feature to 0..1 so no single one (length!) dominates."""
     scaled = dict(features)
@@ -219,6 +231,9 @@ def main() -> None:
     parser.add_argument("--update-intel", action="store_true", help="Download the feeds in config intel_feeds first")
     parser.add_argument("--blocklist-out", help="Write/merge a blocklist file for Pi-hole to enforce")
     parser.add_argument("--blocklist-format", choices=FORMATS, default="abp")
+    parser.add_argument("--ip-intel-dir", help="Directory of IP threat lists (*.txt, *.netset)")
+    parser.add_argument("--ip-blocklist-out", help="Write a router IP blocklist (rebuilt each run)")
+    parser.add_argument("--ip-blocklist-format", choices=IP_FORMATS, default="plain")
     parser.add_argument("--auto-block", action="store_true",
                         help="Also blocklist domains scoring >= auto_block_threshold without review")
     parser.add_argument("--hash-chain", help="Append a tamper-evidence link for the log to this file")
@@ -232,7 +247,7 @@ def main() -> None:
         defaults = {
             "model": "model.json", "policy_state": "policy.json", "profiles": "profiles.json",
             "intel_dir": "intel", "blocklist_out": "blocklist.txt", "out": "report.json",
-            "text": "report.txt",
+            "text": "report.txt", "ip_intel_dir": "ip_intel", "ip_blocklist_out": "ip_blocklist.txt",
         }
         for attr, name in defaults.items():
             if getattr(args, attr) is None:
@@ -241,8 +256,13 @@ def main() -> None:
     if args.update_intel:
         if not args.intel_dir:
             parser.error("--update-intel needs --intel-dir or --state-dir")
-        for name, status in update_feeds(load_config(args.config).intel_feeds, args.intel_dir).items():
+        config = load_config(args.config)
+        for name, status in update_feeds(config.intel_feeds, args.intel_dir).items():
             print(f"intel feed {name}: {status}")
+        if args.ip_intel_dir:
+            ip_results = update_feeds(config.ip_feeds, args.ip_intel_dir, line_parser=parse_ip_line)
+            for name, status in ip_results.items():
+                print(f"ip feed {name}: {status}")
 
     report = analyze(
         args.log,
@@ -259,6 +279,13 @@ def main() -> None:
         blocklist_format=args.blocklist_format,
         auto_block=args.auto_block,
     )
+
+    if args.ip_blocklist_out:
+        if not args.ip_intel_dir:
+            parser.error("--ip-blocklist-out needs --ip-intel-dir or --state-dir")
+        report.summary["ip_blocklist_size"] = build_ip_blocklist(
+            load_config(args.config), args.ip_intel_dir, args.ip_blocklist_out, args.ip_blocklist_format
+        )
 
     if args.hash_chain:
         append_hash_chain(args.log, args.hash_chain)

@@ -18,6 +18,8 @@ Status of the base: the DNS pipeline, threat-intel matching, blocklist export an
 
 ### A1. IP blocklist export
 
+**Status: done.** Shipped as planned, with two additions found during the live test: a per-feed `min_entries` setting (Feodo Tracker sometimes lists fewer than 10 IPs, which the old download guard rejected), and an nftables `input` chain so inbound traffic from listed networks is dropped too.
+
 **Why:** malware that connects to a hard-coded IP never asks DNS. A router can drop those connections if it has a list.
 
 **What to build**
@@ -128,7 +130,7 @@ The router-specific steps depend on the owner's router model, which is not known
 
 | Order | Task | Size | Why this order |
 |---|---|---|---|
-| 1 | A1 IP blocklist | Medium | Closes the largest gap (hard-coded IPs) |
+| 1 | A1 IP blocklist (done) | Medium | Closes the largest gap (hard-coded IPs) |
 | 2 | Part B guide | Small | Makes A1 and the existing DNS blocking hard to bypass |
 | 3 | A3 beacon detection | Medium | Uses data already collected, no external service |
 | 4 | A2 hash lookup | Medium | Needs a free API key and a Windows machine to test the collector |
