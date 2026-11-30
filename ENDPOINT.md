@@ -41,7 +41,9 @@ By default, the collector looks for:
 - 4720: New user account created
 - 4625: Failed logon
 - 1102: Security log cleared
-- 4104: PowerShell script block logging
+- 4104: PowerShell script block, only at Warning level (Windows' own "suspicious" verdict; routine blocks are ignored)
+
+Findings are grouped: one line per event ID with a count, and one line per unsigned process with the addresses it connects to.
 
 ## Snapshot schema (simplified)
 The JSON schema is documented in `SCHEMA.md`.

@@ -124,6 +124,7 @@ try {
                     log = $filter.LogName
                     id = $event.Id
                     level = $event.LevelDisplayName
+                    level_id = [int]$event.Level
                     time = $event.TimeCreated.ToString("o")
                     provider = $event.ProviderName
                     message = $event.Message

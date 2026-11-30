@@ -121,6 +121,32 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual([f.category for f in findings], ["network"])
 
 
+class EndpointNoiseTests(unittest.TestCase):
+    def test_events_grouped_and_routine_4104_ignored(self):
+        events = [{"id": 4104, "level_id": 5, "message": "routine"} for _ in range(170)]
+        events += [{"id": 4104, "level_id": 3, "time": f"2026-11-30T10:0{i}", "message": f"odd\n block {i}"}
+                   for i in range(3)]
+        events += [{"id": 7045, "message": "svc"}, {"id": 9999, "message": "ignored"}]
+        findings = analyze_endpoint({"event_logs": events})
+        self.assertEqual(len(findings), 2)
+        ps = next(f for f in findings if "4104" in f.description)
+        self.assertIn("3 times", ps.description)
+        self.assertIn("Latest: odd block 2", ps.description)
+        self.assertIn("once", next(f for f in findings if "7045" in f.description).description)
+
+    def test_level_name_fallback_for_old_snapshots(self):
+        events = [{"id": 4104, "level": "Warning"}, {"id": 4104, "level": "Verbose"}]
+        self.assertIn("once", analyze_endpoint({"event_logs": events})[0].description)
+
+    def test_network_grouped_per_process(self):
+        conns = [{"remote_address": f"8.8.4.{i}", "process_name": "agent", "signature_status": "NotSigned"}
+                 for i in range(8)]
+        conns.append({"remote_address": "8.8.4.0", "process_name": "agent", "signature_status": "NotSigned"})
+        findings = analyze_endpoint({"tcp_connections": conns})
+        self.assertEqual(len(findings), 1)
+        self.assertIn("and 3 more", findings[0].description)
+
+
 class IntegrityTests(unittest.TestCase):
     def test_chain(self):
         self.assertNotEqual(log_integrity.hash_log_lines(["ab", "c"]),
