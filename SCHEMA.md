@@ -12,7 +12,9 @@ This is a simplified reference for JSON inputs/outputs.
     "blocked": 2,
     "recommended": 12,
     "learned": 8,
-    "endpoint_findings": 3
+    "endpoint_findings": 3,
+    "blocklist_size": 41,
+    "ip_blocklist_size": 1628
   },
   "items": [
     {

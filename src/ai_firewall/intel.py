@@ -64,9 +64,18 @@ class ThreatIntel:
         return None
 
 
-def update_feeds(feeds: list[dict], directory: str, timeout: int = 60) -> dict[str, str]:
+def _kept(out_dir: Path, name: str) -> str:
+    return "kept old copy" if (out_dir / f"{name}.txt").exists() else "skipped, no previous copy"
+
+
+def update_feeds(
+    feeds: list[dict], directory: str, timeout: int = 60, line_parser=None
+) -> dict[str, str]:
     """Download each feed to <directory>/<name>.txt. A failed or suspiciously
-    small download keeps the previous copy. Returns name -> status."""
+    small download (fewer than the feed's "min_entries", default 10, valid
+    lines; this catches error pages) keeps the previous copy. `line_parser` validates entries
+    (default: domain lines). Returns name -> status."""
+    line_parser = line_parser or parse_blocklist_line
     out_dir = Path(directory)
     out_dir.mkdir(parents=True, exist_ok=True)
     results = {}
@@ -79,14 +88,15 @@ def update_feeds(feeds: list[dict], directory: str, timeout: int = 60) -> dict[s
             request = urllib.request.Request(url, headers={"User-Agent": "dns-blocklist-updater"})
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 body = response.read().decode("utf-8", errors="ignore")
-            count = sum(1 for line in body.splitlines() if parse_blocklist_line(line))
-            if count < 10:
-                results[name] = f"kept old copy: only {count} domains in download"
+            count = sum(1 for line in body.splitlines() if line_parser(line) is not None)
+            minimum = int(feed.get("min_entries", 10))
+            if count < minimum:
+                results[name] = f"{_kept(out_dir, name)}: only {count} entries in download (min {minimum})"
                 continue
             tmp = out_dir / f"{name}.txt.tmp"
             tmp.write_text(body, encoding="utf-8")
             tmp.replace(out_dir / f"{name}.txt")
-            results[name] = f"ok: {count} domains"
+            results[name] = f"ok: {count} entries"
         except Exception as exc:  # network errors must not kill the daily run
-            results[name] = f"kept old copy: {exc}"
+            results[name] = f"{_kept(out_dir, name)}: {exc}"
     return results

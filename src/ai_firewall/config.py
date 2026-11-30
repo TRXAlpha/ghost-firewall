@@ -17,6 +17,18 @@ DEFAULT_FEEDS = [
     },
 ]
 
+DEFAULT_IP_FEEDS = [
+    {"name": "spamhaus-drop", "url": "https://www.spamhaus.org/drop/drop.txt"},
+    # Botnet C2 servers. Legitimately tiny (sometimes under 10 IPs), hence min_entries.
+    {"name": "feodo-c2", "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.txt", "min_entries": 1},
+    {"name": "et-block", "url": "https://rules.emergingthreats.net/fwrules/emerging-Block-IPs.txt"},
+]
+
+# Public DNS resolvers: blocking one by mistake breaks name resolution.
+DEFAULT_NEVER_BLOCK_IPS = [
+    "1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9", "149.112.112.112",
+]
+
 DEFAULT_NEVER_BLOCK = [
     "google.com", "googleapis.com", "gstatic.com", "microsoft.com", "windows.com",
     "windowsupdate.com", "office.com", "office365.com", "live.com", "apple.com",
@@ -41,6 +53,8 @@ class FirewallConfig:
     rare_tlds: list[str] = field(default_factory=list)
     never_block: list[str] = field(default_factory=lambda: list(DEFAULT_NEVER_BLOCK))
     intel_feeds: list[dict] = field(default_factory=lambda: list(DEFAULT_FEEDS))
+    ip_feeds: list[dict] = field(default_factory=lambda: list(DEFAULT_IP_FEEDS))
+    never_block_ips: list[str] = field(default_factory=lambda: list(DEFAULT_NEVER_BLOCK_IPS))
     trm_weights: dict[str, float] = field(default_factory=dict)
 
 

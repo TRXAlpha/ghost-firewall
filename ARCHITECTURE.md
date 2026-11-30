@@ -13,6 +13,7 @@ This document describes the components, data flow, and design goals of the AI fi
 - Log ingestion: parses Pi-hole/dnsmasq logs into structured DNS queries.
 - Threat intel: downloads blocklist feeds and matches each query and its parent domains (`intel.py`).
 - Blocklist export: merges blocked domains into a file Pi-hole loads (`blocklist.py`).
+- IP blocklist: downloads IP feeds, strips non-public and protected ranges (`ip_intel.py`), and writes a plain or nftables file for a router (`ip_blocklist.py`).
 - Feature extraction: entropy of the most random label, length, distinct-subdomain bursts per parent domain, rare TLDs, and per-device first-seen TLDs.
 - Models:
   - Statistical anomaly model (default)
