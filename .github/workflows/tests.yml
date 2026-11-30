@@ -73,6 +73,10 @@ jobs:
           $state = Join-Path $env:RUNNER_TEMP "state"
           python src\ai_firewall\cli.py --config config\example_config.json --state-dir $state --endpoint $snap
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          # A clean, fresh machine should produce few findings; print them to keep noise visible.
+          $findings = (Get-Content (Join-Path $state "report.json") -Raw | ConvertFrom-Json).endpoint_findings
+          $findings | Group-Object category, severity | Sort-Object Count -Descending | Format-Table Count, Name -AutoSize | Out-String | Write-Host
+          $findings | Group-Object category | ForEach-Object { $_.Group | Select-Object -First 3 } | ForEach-Object { Write-Host "$($_.severity) $($_.category): $($_.description)" }
       - name: Daily task installs and uninstalls
         shell: powershell
         run: |
